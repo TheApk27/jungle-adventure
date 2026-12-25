@@ -57,6 +57,6 @@ const TEXTES = {
   ],
 
   // --- Écran de fin
-  bilan:         "Morts : {morts}   •   Temps : {min} min {s} s",
+  bilan:         "Morts : {morts}   •   Retry : {retry}   •   Temps : {min} min {s} s",
   retourTitre:   "Entrée : retour au titre",
 };

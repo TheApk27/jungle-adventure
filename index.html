@@ -7,13 +7,16 @@
   <style>
     html, body { margin: 0; height: 100%; background: #111; }
     body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
-    canvas {
+    #scene {
+      position: relative; overflow: hidden; background: #000;
       width: min(100vw, calc(100vh * 16 / 9));
-      height: auto;
       aspect-ratio: 16 / 9;
-      background: #000;
-      outline: none;
     }
+    /* Décor de fond : des calques derrière le jeu, déplacés par la carte graphique (voir Backdrop) */
+    #fond, #game { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #fond { isolation: isolate; }
+    #fond > * { position: absolute; left: 0; will-change: transform; }
+    #game { outline: none; }
     /* Écran de chargement : visible avant même que le jeu soit lu */
     #chargement {
       position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -28,7 +31,10 @@
   </style>
 </head>
 <body>
-  <canvas id="game" width="1920" height="1080" tabindex="0"></canvas>
+  <div id="scene">
+    <div id="fond"></div>
+    <canvas id="game" width="1920" height="1080" tabindex="0"></canvas>
+  </div>
   <div id="chargement"><div class="texte">Chargement…</div><div class="cadre"><div class="barre"></div></div></div>
 
   <!-- Personnalisation + niveaux (les fichiers à modifier) -->

@@ -153,7 +153,16 @@ const Darkness = {
       c.drawImage(this.glow, 0, 0);
     }
     c.filter = 'none';
-    ctx.drawImage(this.pad, 0, 0, VIEW_W, VIEW_H);
+
+    // Autour des lumières, on pose l'image ; partout ailleurs, un simple aplat, bien plus rapide
+    const box = (f, side, max, o) => clamp(2 * f(...lights.map(l => (l[side] - cam[side] + o * (l.r + 8)) / 2).map(o < 0 ? Math.floor : Math.ceil)), 0, max);
+    const x0 = lights.length ? box(Math.min, 'x', VIEW_W, -1) : 0, x1 = lights.length ? box(Math.max, 'x', VIEW_W, 1) : 0;
+    const y0 = lights.length ? box(Math.min, 'y', VIEW_H, -1) : 0, y1 = lights.length ? box(Math.max, 'y', VIEW_H, 1) : 0;
+    ctx.fillStyle = `rgba(0,0,0,${opacity})`;
+    if (x1 <= x0 || y1 <= y0) { ctx.fillRect(0, 0, VIEW_W, VIEW_H); return; }
+    ctx.fillRect(0, 0, VIEW_W, y0); ctx.fillRect(0, y1, VIEW_W, VIEW_H - y1);
+    ctx.fillRect(0, y0, x0, y1 - y0); ctx.fillRect(x1, y0, VIEW_W - x1, y1 - y0);
+    ctx.drawImage(this.pad, x0 / 2, y0 / 2, (x1 - x0) / 2, (y1 - y0) / 2, x0, y0, x1 - x0, y1 - y0);
   },
 };
 

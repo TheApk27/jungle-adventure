@@ -242,6 +242,20 @@ class Level {
     return null;
   }
 
+  // Les plaques arrêtent les monstres, même en fuite : bord de la plaque franchi entre x0 et x1, sinon null.
+  // Elles barrent aussi l'air au-dessus, jusqu'au prochain bloc ou plateforme : on ne saute pas par-dessus.
+  plateEdge(x0, x1, top, bottom) {
+    const right = x1 > x0, tx = Math.floor(x1 / TILE), edge = (right ? tx : tx + 1) * TILE;
+    if (right ? !(x0 <= edge && x1 > edge) : !(x0 >= edge && x1 < edge)) return null;
+    const feet = Math.floor((bottom - 0.01) / TILE);
+    for (let ty = Math.max(0, Math.floor(top / TILE)); ty < this.h; ty++) {
+      const t = this.tileAt(tx, ty);
+      if (t && t.type === 'plate') return edge;
+      if (ty >= feet && (this.isSolid(tx, ty, 'enemy') || this.isOneWay(tx, ty))) return null;
+    }
+    return null;
+  }
+
   isOneWay(tx, ty) {
     const t = this.tileAt(tx, ty);
     return !!t && t.type === 'oneway';

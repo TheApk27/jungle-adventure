@@ -15,11 +15,17 @@ const P2 = d => new Path2D(d);
 function ellPath(cx, cy, rx, ry, rot = 0) { const p = new Path2D(); p.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); return p; }
 function rrPath(x, y, w, h, r) { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; }
 
-function bakeImage(w, h, fn) {
-  const cv = document.createElement('canvas');
+function bakeCanvas(cv, w, h, fn) {
   cv.width = w * JUNGLE_RES; cv.height = h * JUNGLE_RES;
   const c = cv.getContext('2d'); c.scale(JUNGLE_RES, JUNGLE_RES); fn(c);
   return cv;
+}
+// Image figée : Firefox recopie bien plus vite un ImageBitmap qu'un canvas
+function bakeImage(w, h, fn) {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    try { return bakeCanvas(new OffscreenCanvas(1, 1), w, h, fn).transferToImageBitmap(); } catch (e) { /* ancien navigateur */ }
+  }
+  return bakeCanvas(document.createElement('canvas'), w, h, fn);
 }
 
 // Éclaircit (k > 0) ou assombrit (k < 0) une couleur CSS
@@ -80,62 +86,77 @@ const Backdrop = {
     }
   },
 
-  // Couche répétable : dessinée 3 fois décalée pour que les bords se raccordent
-  strip(fn) {
-    const W = this.period;
-    return bakeImage(W, VIEW_H, c => { for (const k of [-1, 0, 1]) { c.save(); c.translate(k * W, 0); fn(c); c.restore(); } });
+  // Calque de la page, posé derrière le jeu : redessiner ces grandes images à chaque instant
+  // dans le canvas faisait tomber Firefox à 10 images par seconde.
+  layer(el, top, w, h) {
+    el.style.top = `${top / VIEW_H * 100}%`;
+    el.style.width = `${w / VIEW_W * 100}%`; el.style.height = `${h / VIEW_H * 100}%`;
+    document.getElementById('fond').appendChild(el);
+    return { el, w, h };
+  },
+  // Couche qui défile : le motif répété, avec un écran de plus pour ne jamais voir le bout.
+  // Elle va de la hauteur top à bottom ; sous l'écran, elle est prolongée par la couleur below.
+  strip(top, bottom, below, fn) {
+    const W = this.period, w = W + VIEW_W, h = bottom - top;
+    return this.layer(bakeCanvas(document.createElement('canvas'), w, h, c => {
+      c.translate(0, -top);
+      for (const k of [-1, 0, 1, 2]) { c.save(); c.translate(k * W, 0); fn(c); c.restore(); }
+      if (below) { c.fillStyle = below; c.fillRect(0, VIEW_H, w, bottom - VIEW_H); }
+    }), top, w, h);
   },
 
   build() {
-    const sky = bakeImage(VIEW_W, VIEW_H, c => {
+    if (this.layers) return;
+    const sky = this.layer(bakeCanvas(document.createElement('canvas'), VIEW_W, VIEW_H, c => {
       const g = c.createLinearGradient(0, 0, 0, 460);
       g.addColorStop(0, '#6cc7c0'); g.addColorStop(0.6, '#c8eccb'); g.addColorStop(1, '#f4f7cf');
       c.fillStyle = g; c.fillRect(0, 0, VIEW_W, VIEW_H);
       c.fillStyle = 'rgba(255,252,214,0.75)'; c.fill(ellPath(640, 120, 62, 62));
       c.fillStyle = 'rgba(255,252,214,0.25)'; c.fill(ellPath(640, 120, 105, 105));
-    });
-    const far = this.strip(c => {
+    }), 0, VIEW_W, VIEW_H);
+    const far = this.strip(100, 600, '#8fcab0', c => {
       c.fillStyle = '#a9dcc6'; c.fill(P2('M250,470 L330,250 Q360,190 410,205 L470,180 Q540,190 560,270 L640,470Z'));
       c.fillStyle = '#eefbf0'; c.fill(P2('M436,214 L456,212 Q452,300 462,470 L430,470 Q442,300 436,214Z'));
       for (let i = 0; i < 10; i++) this.tree(c, 40 + i * 120 + rnd(i) * 40, 475, 170 + rnd(i, 1) * 90, 20, '#8fcab0', '#97d3b4', '#a8dfbe', i);
       c.fillStyle = '#8fcab0'; c.fillRect(0, 468, this.period, 80);
     });
-    const mid = this.strip(c => {
+    const mid = this.strip(40, 600, '#4f9478', c => {
       c.fillStyle = '#6fab92';
       c.fill(P2('M640,475 L640,400 L664,400 L664,362 L690,362 L690,326 L716,326 L716,290 L728,290 L728,268 L792,268 L792,290 L806,290 L806,326 L832,326 L832,362 L858,362 L858,400 L884,400 L884,475Z'));
       c.fillStyle = '#4f8a75'; c.fill(P2('M744,475 L748,330 Q760,312 772,330 L776,475Z')); c.fillRect(738, 276, 44, 6);
       [-20, 150, 300, 455, 590, 925, 1065].forEach((x, i) => this.tree(c, x + rnd(i, 3) * 40, 480, 210 + rnd(i, 4) * 110, 27, '#4f9478', '#58a57c', '#6db888', i + 20));
       c.fillStyle = '#4f9478'; c.fillRect(0, 474, this.period, 80);
     });
-    const near = this.strip(c => {
+    const sun = this.layer(bakeCanvas(document.createElement('canvas'), VIEW_W, VIEW_H, c => {   // rayons de soleil
+      c.fillStyle = 'rgba(255,255,220,0.55)';
+      for (const [x, w] of [[120, 60], [300, 90], [520, 50], [700, 110]]) c.fill(P2(`M${x + 160},0 L${x + 160 + w},0 L${x + w - 60},480 L${x - 90},480Z`));
+    }), 0, VIEW_W, VIEW_H);
+    sun.el.style.mixBlendMode = 'soft-light';
+    const near = this.strip(340, 600, '#3f8a5f', c => {
       for (let i = 0; i < 14; i++) this.fern(c, i * 85.7 + rnd(i, 7) * 40, 472, 60 + rnd(i, 8) * 34, '#3f8a5f', '#59a474');
       c.fillStyle = '#3f8a5f'; c.fillRect(0, 468, this.period, 80);
     });
-    const canopy = this.strip(c => {
+    const canopy = this.strip(0, 120, null, c => {
       for (let i = 0; i < 16; i++) this.blob(c, i * 75, 4 + rnd(i, 9) * 18, 60, '#3f8a5f', i + 70);
       for (let i = 0; i < 16; i++) this.blob(c, i * 75 + 30, -14 + rnd(i, 10) * 14, 56, '#2f7350', i + 90);
     });
-    this.layers = { sky, far, mid, near, canopy };
+    this.layers = { sky, far, mid, sun, near, canopy };
   },
 
-  scroll(c, img, x, y, below) {
-    const W = this.period;
-    if (below && y < 0) { c.fillStyle = below; c.fillRect(0, VIEW_H + y - 1, VIEW_W, 1 - y); }
-    for (let sx = -(((x % W) + W) % W); sx < VIEW_W; sx += W) c.drawImage(img, sx, y, W, VIEW_H);
+  scroll(l, x, y) {
+    const W = this.period, sx = ((x % W) + W) % W;
+    l.el.style.transform = `translate3d(${-sx / l.w * 100}%, ${y / l.h * 100}%, 0)`;
   },
 
   // camX : position horizontale ; lift : hauteur de la caméra au-dessus du bas du niveau
   draw(c, camX, lift, t) {
     if (!this.layers) this.build();
     const L = this.layers;
-    c.drawImage(L.sky, 0, 0, VIEW_W, VIEW_H);
-    this.scroll(c, L.far, camX * 0.1, lift * 0.06 - 20, '#8fcab0');
-    this.scroll(c, L.mid, camX * 0.25, lift * 0.14 - 35, '#4f9478');
-    c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(255,255,220,0.55)';   // rayons de soleil
-    for (const [x, w] of [[120, 60], [300, 90], [520, 50], [700, 110]]) c.fill(P2(`M${x + 160},0 L${x + 160 + w},0 L${x + w - 60},480 L${x - 90},480Z`));
-    c.restore();
-    this.scroll(c, L.near, camX * 0.4, lift * 0.22 - 52, '#3f8a5f');
-    this.scroll(c, L.canopy, camX * 0.5, 0);
+    c.clearRect(0, 0, VIEW_W, VIEW_H);      // le fond se voit à travers le canvas
+    this.scroll(L.far, camX * 0.1, lift * 0.06 - 20);
+    this.scroll(L.mid, camX * 0.25, lift * 0.14 - 35);
+    this.scroll(L.near, camX * 0.4, lift * 0.22 - 52);
+    this.scroll(L.canopy, camX * 0.5, 0);
 
     const wrap = x => (((x - camX * 0.5) % this.period) + this.period) % this.period - 60;
     [[64, 120], [352, 90], [590, 150], [884, 120], [1090, 80]].forEach(([x, len], i) => this.vine(c, wrap(x), len, Math.sin(t * 0.8 + i) * 7));

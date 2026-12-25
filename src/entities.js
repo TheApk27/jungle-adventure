@@ -310,10 +310,11 @@ class Enemy {
     moveBody(this, level, dt, 'enemy');
     if (this.hitWallX) this.dir = -this.dir;
 
-    // Limite de patrouille "|" : demi-tour (ou arrêt s'il poursuit), ignorée en fuite
-    if (!fleeing && this.x !== oldX) {
+    // Limite de patrouille "|" (ignorée en fuite) ou plaque de pression : demi-tour, ou arrêt s'il poursuit
+    if (this.x !== oldX) {
       const front = this.x > oldX ? this.w : 0;
-      const line = level.patrolLine(oldX + front, this.x + front, this.y, this.y + this.h);
+      const path = [oldX + front, this.x + front, this.y, this.y + this.h];
+      const line = (fleeing ? null : level.patrolLine(...path)) ?? level.plateEdge(...path);
       if (line !== null) {
         this.x = line - front;
         this.vx = 0;

@@ -53,6 +53,8 @@ const Loader = {
   // Certains navigateurs autorisent le son d'office (site souvent visité) : pas besoin de touche alors
   soundAllowed() {
     if (Sound.theme.readyState < 2) return Promise.resolve(false);
+    // Au vrai volume : Firefox accepte un son à volume zéro, puis le coupe dès qu'on le monte
+    Sound.theme.volume = clamp(CONFIG.musicVolume ?? 0.15, 0, 1);
     return Promise.race([
       Sound.theme.play().then(() => true, () => false),
       new Promise(ok => setTimeout(ok, 600, false)),

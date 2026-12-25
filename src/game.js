@@ -32,7 +32,7 @@ const Game = {
   knifeCd: 0,
   camera: { x: 0, y: 0 },
   shake: 0,
-  deaths: 0, totalTime: 0, levelTime: 0, banner: 0,
+  deaths: 0, retries: 0, totalTime: 0, levelTime: 0, banner: 0,
 
   init() {
     this.canvas = document.getElementById('game');
@@ -177,7 +177,7 @@ const Game = {
     switch (this.state) {
       case 'title':
         if (Input.pressed(...KEYS.confirm) || Input.mouse.clicked) {
-          this.deaths = 0; this.totalTime = 0;
+          this.deaths = this.retries = 0; this.totalTime = 0;
           Sound.play('select');
           this.loadLevel(this.startLevel);
         }
@@ -218,7 +218,7 @@ const Game = {
     this.totalTime += dt;
     this.banner -= dt;
 
-    if (Input.pressed(...KEYS.restart)) { this.loadLevel(this.levelIndex); return; }
+    if (Input.pressed(...KEYS.restart)) { this.retries++; this.loadLevel(this.levelIndex); return; }
     if (this.debug) {
       if (Input.pressed('KeyN')) { this.levelIndex + 1 < LEVELS.length ? this.loadLevel(this.levelIndex + 1) : this.startEnding(); return; }
       if (Input.pressed('KeyP')) { this.loadLevel(Math.max(0, this.levelIndex - 1)); return; }
@@ -413,7 +413,7 @@ const Game = {
   },
 
   updatePounce(dt) {
-    if (Input.pressed(...KEYS.restart)) { this.loadLevel(this.levelIndex); return; }
+    if (Input.pressed(...KEYS.restart)) { this.deaths++; this.loadLevel(this.levelIndex); return; }   // déjà attrapé : c'est une mort
     updateParticles(this.particles, dt);
     this.updateCamera(dt);
     if (!this.catcher.updatePounce(dt)) return;

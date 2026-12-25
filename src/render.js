@@ -8,6 +8,7 @@ const Render = {
     const res = g.canvas.width / VIEW_W;   // le canvas est plus fin que les coordonnées du jeu (960 x 540)
     ctx.setTransform(res, 0, 0, res, 0, 0);
 
+    if (g.state !== 'dead') this.setGrey(g, 0);
     if (g.state === 'nolevels') return this.drawMessage(ctx, 'Aucun niveau trouvé dans levels.js');
     if (g.state === 'title') return this.drawTitle(ctx, g);
     if (g.state === 'end') return this.drawEnd(ctx, g);
@@ -48,17 +49,21 @@ const Render = {
     if (g.state === 'dead') {
       const fade = clamp(((g.spotter || g.catcher ? 1.6 : 1.2) - g.stateTimer) * 3, 0, 1);
       // L'écran perd ses couleurs, puis s'assombrit un peu pour que le texte ressorte
-      ctx.save();
-      ctx.globalCompositeOperation = 'saturation';
-      ctx.fillStyle = `rgba(128,128,128,${fade})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.restore();
+      this.setGrey(g, fade);
       ctx.fillStyle = `rgba(20,20,24,${0.3 * fade})`;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       this.bigText(ctx, txt(g.catcher ? 'croque' : g.spotter ? 'repere' : 'mort'), VIEW_W / 2, VIEW_H / 2, 64, '#fff');
       this.text(ctx, txt('recommencer'), VIEW_W / 2, VIEW_H / 2 + 50, 18, '#fff', 'center');
     }
     if (g.state === 'win') this.bigText(ctx, txt('gagne'), VIEW_W / 2, VIEW_H / 2, 64, '#ffe66d');
+  },
+
+  // Décolore toute la scène, fond compris (0 = couleurs normales, 1 = gris)
+  grey: 0,
+  setGrey(g, k) {
+    if (k === this.grey) return;
+    this.grey = k;
+    g.canvas.parentNode.style.filter = k > 0 ? `grayscale(${k})` : '';
   },
 
   // ------------------------------------------------------------ Décor
@@ -501,14 +506,21 @@ const Render = {
     if (obj) this.text(ctx, obj, 22, ly, 14, g.goalOpen ? '#7dff9a' : '#ff9f9f', 'left', true);
     if (quiet) this.text(ctx, quiet, 22, ly + (obj ? 20 : 0), 14, '#ffd38a', 'left', true);
 
-    // Morts + chrono
+    // Morts + niveaux recommencés avec R + chrono
     const secs = Math.floor(g.totalTime);
-    const stats = `💀 ${g.deaths}   ⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    const stats = [['drawSkull', g.deaths], ['drawRetry', g.retries], ['drawClock', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`]];
+    const icon = 18, gap = 5, space = 14;      // largeur d'une icône, écart avec son texte, écart entre deux compteurs
     ctx.font = `16px ${UI_FONT}`;
-    const sw = ctx.measureText(stats).width;
+    const widths = stats.map(([, v]) => ctx.measureText(v).width);
+    const sw = widths.reduce((sum, w) => sum + icon + gap + w, space * (stats.length - 1));
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     rr(ctx, VIEW_W - sw - 34, 10, sw + 24, 32, 8); ctx.fill();
-    this.text(ctx, stats, VIEW_W - 22, 27, 16, '#fff', 'right');
+    let sx = VIEW_W - 22 - sw;
+    stats.forEach(([draw, v], i) => {
+      this[draw](ctx, sx + icon / 2, 26);
+      this.text(ctx, v, sx + icon + gap, 27, 16, '#fff', 'left');
+      sx += icon + gap + widths[i] + space;
+    });
     if (g.debug) {
       ctx.fillStyle = 'rgba(150,0,0,0.75)';
       rr(ctx, VIEW_W - 246, 46, 236, 20, 6); ctx.fill();
@@ -563,6 +575,41 @@ const Render = {
     return txt(n > 1 ? 'objectifBoss' : 'objectifBossUn', { n });
   },
 
+  // Icônes des compteurs, centrées en (x, y)
+  drawSkull(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ink(ctx, P2('M0,-8.2 C5,-8.2 8,-5 8,-1 C8,1.6 6.8,3.2 4.8,4 L4.8,6.6 Q4.8,8 3.4,8 L-3.4,8 Q-4.8,8 -4.8,6.6 L-4.8,4 C-6.8,3.2 -8,1.6 -8,-1 C-8,-5 -5,-8.2 0,-8.2Z'), '#fff3dc', { d: 1.4, lw: 1.5 });
+    ctx.fillStyle = INK;
+    ctx.fill(ellPath(-3.2, -0.6, 2, 2.3)); ctx.fill(ellPath(3.2, -0.6, 2, 2.3));
+    ctx.fill(P2('M0,2 L1.2,3.9 L-1.2,3.9Z'));
+    inkLine(ctx, 'M-1.6,5.8 L-1.6,7.6 M1.6,5.8 L1.6,7.6', 1);
+    ctx.restore();
+  },
+  drawClock(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y + 1.4);
+    ink(ctx, rrPath(-2.4, -9.8, 4.8, 3, 1), '#ffd34d', { d: 0, lw: 1.3 });
+    ink(ctx, P2('M4.4,-7 L6.4,-8.2 L7.8,-6.2 L6,-4.8Z'), '#ffd34d', { d: 0, lw: 1.3 });
+    ink(ctx, ellPath(0, 0, 7.2, 7.2), '#e5484d', { d: 1.4, lw: 1.5 });
+    ctx.fillStyle = '#fff3dc'; ctx.fill(ellPath(0, 0, 4.7, 4.7));
+    inkLine(ctx, 'M0,-3 L0,0 L2.2,1.2', 1.5);
+    ctx.restore();
+  },
+  // Flèche dorée qui fait un tour : niveaux recommencés
+  drawRetry(ctx, x, y) {
+    const ring = new Path2D(), head = P2('M0,-10 L6,-6 L0,-2Z');
+    ring.arc(0, 0, 6, 0.06 * Math.PI, 1.5 * Math.PI);
+    ctx.save();
+    ctx.translate(x, y + 1.4);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(ring);
+    ctx.lineWidth = 2.4; ctx.stroke(head);
+    ctx.strokeStyle = ctx.fillStyle = '#ffd34d'; ctx.lineWidth = 2.6; ctx.stroke(ring);
+    ctx.fill(head);
+    ctx.restore();
+  },
+
   drawSpellSlot(ctx, g, s, x, y) {
     const sp = g.spells[s.id];
     const empty = sp.charges <= 0;
@@ -586,8 +633,9 @@ const Render = {
     this.text(ctx, s.key, x + 8, y + 11, 13, '#ffe66d', 'left', true);
     this.text(ctx, txt(s.text), x + 31, y + 72, 11, '#fff', 'center', true);
 
-    // Charges : ∞, petites pastilles (jusqu'à 5) ou "n/max"
-    if (sp.max === Infinity) {
+    // Charges : ∞, petites pastilles (jusqu'à 5) ou "n/max".
+    // Une seule charge qui se recharge = autant qu'on veut, la barre bleue montre l'attente
+    if (sp.max === Infinity || (sp.max === 1 && sp.recharge > 0)) {
       this.text(ctx, '∞', x + 56, y + 52, 15, '#fff', 'right', true);
     } else if (sp.max <= 5) {
       const pw = 9, px0 = x + 31 - (sp.max * pw) / 2 + pw / 2;
@@ -692,7 +740,7 @@ const Render = {
     this.waveText(ctx, CONFIG.friendName + ' !', VIEW_W / 2, 320, 64, g.time + 1);
 
     const secs = Math.floor(g.totalTime);
-    this.text(ctx, txt('bilan', { morts: g.deaths, min: Math.floor(secs / 60), s: secs % 60 }), VIEW_W / 2, 410, 16, '#d6c6ff', 'center');
+    this.text(ctx, txt('bilan', { morts: g.deaths, retry: g.retries, min: Math.floor(secs / 60), s: secs % 60 }), VIEW_W / 2, 410, 16, '#d6c6ff', 'center');
     if (t > 2) this.text(ctx, txt('retourTitre'), VIEW_W / 2, 505, 14, 'rgba(255,255,255,0.7)', 'center');
     ctx.globalAlpha = 1;
 
