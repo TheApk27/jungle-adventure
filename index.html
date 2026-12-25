@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aventure d'anniversaire</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; }
+    body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    canvas {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: auto;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      outline: none;
+    }
+    /* Écran de chargement : visible avant même que le jeu soit lu */
+    #chargement {
+      position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; background: linear-gradient(#173d2c, #0d2219); color: #f4f7cf; transition: opacity .35s;
+      font: bold 22px "Trebuchet MS", "Segoe UI", Arial, sans-serif; text-align: center; cursor: default; user-select: none;
+    }
+    #chargement .cadre { width: min(420px, 70vw); height: 18px; padding: 3px; border-radius: 14px; background: #0a1711; border: 2px solid #5fb84f; }
+    #chargement .barre { width: 4%; height: 100%; border-radius: 10px; background: linear-gradient(#ff6a5c, #c62f2f); transition: width .2s; }
+    #chargement.pret .cadre { visibility: hidden; }
+    #chargement.pret .texte { font-size: 28px; animation: pret 1s ease-in-out infinite alternate; }
+    @keyframes pret { from { opacity: .45; } }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="1920" height="1080" tabindex="0"></canvas>
+  <div id="chargement"><div class="texte">Chargement…</div><div class="cadre"><div class="barre"></div></div></div>
+
+  <!-- Personnalisation + niveaux (les fichiers à modifier) -->
+  <script defer src="config.js"></script>
+  <script defer src="textes.js"></script>
+  <script defer src="enemies.js"></script>
+  <script defer src="levels.js"></script>
+
+  <!-- Moteur -->
+  <script defer src="src/util.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/input.js"></script>
+  <script defer src="src/level.js"></script>
+  <script defer src="src/jungle.js"></script>
+  <script defer src="src/stealth.js"></script>
+  <script defer src="src/entities.js"></script>
+  <script defer src="src/render.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="src/loader.js"></script>
+</body>
+</html>
