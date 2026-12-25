@@ -2,9 +2,7 @@
 const CONFIG = {
   title: "Une aventure dans la jungle",
   friendName: 'Damien',
-  birthdayDate: '26/12',
   endMessage: 'Joyeux anniversaire',
-  endSubMessage: 'Tu as terminé tous les niveaux, bravo !',
 
   musicVolume: 0.15,       // volume de la musique du titre et des niveaux (0 = coupée, 1 = maximum)
 

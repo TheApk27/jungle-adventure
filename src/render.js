@@ -690,11 +690,9 @@ const Render = {
 
     this.waveText(ctx, CONFIG.endMessage, VIEW_W / 2, 250, 54, g.time);
     this.waveText(ctx, CONFIG.friendName + ' !', VIEW_W / 2, 320, 64, g.time + 1);
-    this.text(ctx, CONFIG.endSubMessage, VIEW_W / 2, 385, 20, '#fff', 'center', true);
-    this.text(ctx, `🎉 ${CONFIG.birthdayDate} 🎉`, VIEW_W / 2, 420, 22, '#ffe66d', 'center', true);
 
     const secs = Math.floor(g.totalTime);
-    this.text(ctx, txt('bilan', { morts: g.deaths, min: Math.floor(secs / 60), s: secs % 60 }), VIEW_W / 2, 460, 16, '#d6c6ff', 'center');
+    this.text(ctx, txt('bilan', { morts: g.deaths, min: Math.floor(secs / 60), s: secs % 60 }), VIEW_W / 2, 410, 16, '#d6c6ff', 'center');
     if (t > 2) this.text(ctx, txt('retourTitre'), VIEW_W / 2, 505, 14, 'rgba(255,255,255,0.7)', 'center');
     ctx.globalAlpha = 1;
 
