@@ -323,15 +323,12 @@ const Render = {
     const fleeing = e.flee > 0;
     ctx.save();
     if (fleeing) ctx.translate(Math.sin(g.time * 60), 0);
-    if (e.charging) {  // va tirer
-      ctx.shadowColor = '#ff9a3c';
-      ctx.shadowBlur = (14 + 6 * Math.sin(g.time * 30)) * g.canvas.width / VIEW_W;
-    }
     // La créature est calée sur la zone de contact de l'ennemi (e.w x e.h), pieds au sol
     const art = CREATURES[e.look], cx = x + e.w / 2;
     const s = (e.w / art.w + e.h / art.h) / 2;
     ctx.translate(cx, y + e.h);
     ctx.scale(e.face * s, s);
+    if (e.charging) this.drawCharge(ctx, art, g.time);
     art.draw(ctx, e.anim, e.hurt > 0 ? '#ffffff' : e.color,
       { walk: Math.abs(e.vx) > 1 && e.onGround, flee: fleeing, smash: e.smash || 0, charging: e.charging });
     ctx.restore();
@@ -364,6 +361,20 @@ const Render = {
       ctx.fillStyle = '#e74c3c';
       ctx.fillRect(x, top - 4, e.w * e.hp / e.maxHp, 4);
     }
+  },
+
+  // Halo de braise derrière un monstre qui va tirer. Un dégradé et pas shadowBlur :
+  // cette ombre floue faisait tomber Firefox à 5 images par seconde.
+  drawCharge(ctx, art, time) {
+    const k = 0.95 + 0.07 * Math.sin(time * 30);
+    ctx.save();
+    ctx.translate(0, -art.h * 0.5);
+    ctx.scale(art.w * k, art.h * k);
+    const grd = ctx.createRadialGradient(0, 0, 0.3, 0, 0, 1);
+    grd.addColorStop(0, 'rgba(255,154,60,0.95)'); grd.addColorStop(0.45, 'rgba(255,154,60,0.45)'); grd.addColorStop(1, 'rgba(255,154,60,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   },
 
   // Emblème de maîtrise, au-dessus de la tête et devant tout le reste
