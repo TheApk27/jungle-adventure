@@ -9,7 +9,9 @@ const Input = {
   init(canvas) {
     const block = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']);
     window.addEventListener('keydown', e => {
-      if (block.has(e.code)) e.preventDefault();
+      // Touches du jeu, et tout caractère tapé seul : la touche 4 d'un clavier AZERTY fait « ' », qui ouvre
+      // la recherche rapide de Firefox. Les raccourcis (Ctrl + R, F5…) restent au navigateur.
+      if (block.has(e.code) || (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey)) e.preventDefault();
       Sound.unlock();
       if (e.code === 'KeyD' && e.ctrlKey && e.altKey) {   // Ctrl + Alt + D : mode debug
         e.preventDefault();
