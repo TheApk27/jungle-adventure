@@ -12,6 +12,7 @@ const Render = {
     if (g.state === 'nolevels') return this.drawMessage(ctx, 'Aucun niveau trouvé dans levels.js');
     if (g.state === 'title') return this.drawTitle(ctx, g);
     if (g.state === 'end') return this.drawEnd(ctx, g);
+    if (g.state === 'credits') return Credits.draw(ctx, g);
 
     const cam = g.camera;
     const camBottom = Math.max(0, g.level.pixelH + 100 - VIEW_H);
@@ -680,13 +681,18 @@ const Render = {
   },
 
   // ------------------------------------------------------------ Écrans
-  drawTitle(ctx, g) {
-    this.drawSky(ctx, g.time * 30, 330, g.time);
+  // Bande de sol en bas de l'écran, décalée de x (elle se répète)
+  drawTitleGround(ctx, x) {
     this.titleGround = this.titleGround || bakeImage(VIEW_W, 72, c => {
       c.translate(0, TILE);
       Tiles.paint(c, { at: (x, y) => (y < 0 ? '.' : '#') }, 0, VIEW_W / TILE, 2);
     });
-    ctx.drawImage(this.titleGround, 0, VIEW_H - 72, VIEW_W, 72);
+    for (let sx = -(x % VIEW_W); sx < VIEW_W; sx += VIEW_W) ctx.drawImage(this.titleGround, sx, VIEW_H - 72, VIEW_W, 72);
+  },
+
+  drawTitle(ctx, g) {
+    this.drawSky(ctx, g.time * 30, 330, g.time);
+    this.drawTitleGround(ctx, 0);
 
     this.bigText(ctx, CONFIG.title, VIEW_W / 2, 110, 46, '#fff');
     if (g.debug) this.text(ctx, 'DEBUG', VIEW_W - 14, 20, 12, '#ff9f9f', 'right', true);
@@ -752,7 +758,7 @@ const Render = {
 
     const secs = Math.floor(g.totalTime);
     this.text(ctx, txt('bilan', { morts: g.deaths, retry: g.retries, min: Math.floor(secs / 60), s: secs % 60 }), VIEW_W / 2, 410, 16, '#d6c6ff', 'center');
-    if (t > 2) this.text(ctx, txt('retourTitre'), VIEW_W / 2, 505, 14, 'rgba(255,255,255,0.7)', 'center');
+    if (t > 2) this.text(ctx, txt(Credits.list().length ? 'voirCredits' : 'retourTitre'), VIEW_W / 2, 505, 14, 'rgba(255,255,255,0.7)', 'center');
     ctx.globalAlpha = 1;
 
     for (const c of g.confetti) {
@@ -812,5 +818,64 @@ const Render = {
       ctx.fillText(ch, cx, cy);
       cx += cw;
     });
+  },
+};
+
+// ================================================================ Crédits
+// Les lignes de textes.js défilent pendant que les monstres courent après le bouffon.
+const Credits = {
+  SPEED: 45,               // pixels par seconde
+  FROM: 420, HOLD: 210,    // hauteurs où apparaît le titre et où s'arrête la dernière ligne
+  HEAD: 85, LINE: 62,      // place du titre, et d'un crédit
+  WAIT: 5,                 // secondes d'arrêt sur la dernière ligne
+
+  list() {
+    const c = typeof TEXTES === 'undefined' ? null : TEXTES.credits;
+    return Array.isArray(c) ? c.filter(l => Array.isArray(l)) : [];
+  },
+  height() { return this.HEAD + this.list().length * this.LINE + 30; },
+  scrollTime() { return (this.FROM + this.height() - this.HOLD) / this.SPEED; },
+  duration() { return this.scrollTime() + this.WAIT; },
+
+  draw(ctx, g) {
+    const t = g.stateTimer, run = g.time * 150;
+    Render.drawSky(ctx, run, 330, g.time);
+    ctx.fillStyle = 'rgba(6,22,26,0.62)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    Render.drawTitleGround(ctx, run);
+    this.parade(ctx, g);
+
+    const top = this.FROM - Math.min(t, this.scrollTime()) * this.SPEED, mid = VIEW_W / 2;
+    // Chaque ligne apparaît en bas et s'efface en haut
+    const line = (y, fn) => {
+      const a = clamp((400 - y) / 50, 0, 1) * clamp((y - 5) / 45, 0, 1);
+      if (a <= 0) return;
+      ctx.globalAlpha = a; fn(y); ctx.globalAlpha = 1;
+    };
+    line(top, y => Render.bigText(ctx, txt('creditsTitre'), mid, y, 42, '#ffe66d'));
+    this.list().forEach(([role, name], i) => line(top + this.HEAD + i * this.LINE, y => {
+      Render.text(ctx, fillIn(role, { prenom: CONFIG.friendName }), mid, y - 11, 15, '#a9dcc4', 'center');
+      Render.text(ctx, fillIn(name, { prenom: CONFIG.friendName }), mid, y + 11, 23, '#fff', 'center', true);
+    }));
+    line(top + this.height(), y => Render.bigText(ctx, txt('creditsFin'), mid, y, 40, '#ffe66d'));
+    Render.text(ctx, txt('retourTitre'), VIEW_W - 20, 22, 13, 'rgba(255,255,255,0.6)', 'right');
+  },
+
+  // Le bouffon court devant, la jungle entière derrière lui
+  parade(ctx, g) {
+    const ground = VIEW_H - 40;
+    [['dragon', 95, 1.15], ['golem', 235, 1.1], ['crapaud', 340, 1.1], ['crabe', 430, 1.1], ['loup', 530, 1.1], ['dodo', 625, 1.1]].forEach(([look, x, s], i) => {
+      const art = CREATURES[look];
+      ctx.save();
+      ctx.translate(x + Math.sin(g.time * 1.3 + i * 2) * 10, ground);
+      ctx.scale(s, s);
+      art.draw(ctx, g.time * 1.4 + i, art.color, { walk: true, flee: false, smash: 0, charging: false });
+      ctx.restore();
+    });
+    ctx.save();
+    ctx.translate(765 + Math.sin(g.time * 0.9) * 14, ground);
+    ctx.scale(1.6, 1.6);
+    const hero = { x: -10, y: -28, w: 20, h: 28, vx: 190, vy: 0, onGround: true, facing: 1, anim: g.time * 1.2, invis: 0, isClone: false };
+    Render.drawCharacter(ctx, hero, { clone: null, time: g.time });
+    ctx.restore();
   },
 };

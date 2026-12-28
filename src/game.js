@@ -173,7 +173,7 @@ const Game = {
   update(dt) {
     this.time += dt;
     this.shake = Math.max(0, this.shake - dt);
-    Sound.levelMusic(['title', 'play', 'pounce', 'dead', 'win'].includes(this.state), dt);
+    Sound.levelMusic(['title', 'play', 'pounce', 'dead', 'win', 'credits'].includes(this.state), dt);
     switch (this.state) {
       case 'title':
         if (Input.pressed(...KEYS.confirm) || Input.mouse.clicked) {
@@ -199,6 +199,7 @@ const Game = {
         }
         break;
       case 'end': this.updateEnding(dt); break;
+      case 'credits': this.updateCredits(dt); break;
     }
   },
 
@@ -675,10 +676,16 @@ const Game = {
     this.balloons = this.balloons.filter(b => b.y > -100);
 
     if (this.stateTimer > 2 && (Input.pressed('Enter', 'NumpadEnter') || Input.mouse.clicked)) {
-      this.state = 'title';
-      Sound.stopMusic();
-      return;
+      Sound.stopMusic();                 // la musique du bouffon reprend avec les crédits
+      this.stateTimer = 0;
+      this.state = Credits.list().length ? 'credits' : 'title';
     }
+  },
+
+  // Retour au titre à la fin du défilement, ou dès qu'on appuie sur Entrée
+  updateCredits(dt) {
+    this.stateTimer += dt;
+    if (this.stateTimer > Credits.duration() || Input.pressed('Enter', 'NumpadEnter') || Input.mouse.clicked) this.state = 'title';
   },
 };
 

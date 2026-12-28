@@ -24,8 +24,9 @@ function overlap(a, b, shrink = 0) {
 // Texte de textes.js, avec ses {mots} remplacés. Clé affichée telle quelle si le fichier est illisible.
 function txt(key, vars = {}) {
   if (typeof TEXTES === 'undefined') return `[${key}]`;
-  return String(TEXTES[key] ?? '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+  return fillIn(TEXTES[key], vars);
 }
+function fillIn(str, vars) { return String(str ?? '').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m); }
 
 function centerX(b) { return b.x + b.w / 2; }
 function centerY(b) { return b.y + b.h / 2; }
