@@ -79,4 +79,22 @@ const Loader = {
   },
 };
 
+// Sur tablette ou téléphone, un bouton cache la barre du navigateur et garde l'écran en paysage.
+// Il disparaît une fois en plein écran.
+function setupFullscreen() {
+  const button = document.getElementById('plein'), page = document.documentElement;
+  if (!page.requestFullscreen || !matchMedia('(any-pointer: coarse)').matches) return;
+  const refresh = () => { button.hidden = !!document.fullscreenElement; };
+  button.addEventListener('click', async () => {
+    button.blur();
+    try {
+      await page.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation.lock('landscape');
+    } catch (e) { /* refusé par le navigateur : le jeu reste jouable tel quel */ }
+  });
+  document.addEventListener('fullscreenchange', refresh);
+  refresh();
+}
+
+setupFullscreen();
 Loader.start();
