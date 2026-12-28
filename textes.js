@@ -62,7 +62,7 @@ const TEXTES = {
 
   // --- Crédits (après l'écran de fin). Ajoute, retire ou déplace des lignes comme tu veux.
   creditsTitre:  "Crédits",
-  credits: [                         // [rôle, nom]
+  credits: [                         // [rôle, nom] ou [rôle, nom, nom, nom…]
     ["Idée originale et level design",           "lebgdu31"],
     ["Directeur artistique",                     "Claude"],
     ["Développeur en chef",                      "Claude"],
@@ -96,7 +96,7 @@ const TEXTES = {
 	["Design du niveau 4",                       "Hyugarr"],
 	["Réalisation du niveau 4",                  "lebgdu31 (et Hyugarr)"],	
     ["Responsable du buisson final",             "Hyugarr"],
-	["Beta testeur (en seulement 1h)",           "Troubadourrr"],
+	["Beta testeurs",                            "Troubadourrr (1h)", "Clément (37min)"],
     ["Audience cible",                           "{prenom}"],
   ],
   creditsFin:    "Merci d'avoir joué !",

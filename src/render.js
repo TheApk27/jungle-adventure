@@ -827,13 +827,15 @@ const Credits = {
   SPEED: 45,               // pixels par seconde
   FROM: 420, HOLD: 210,    // hauteurs où apparaît le titre et où s'arrête la dernière ligne
   HEAD: 85, LINE: 62,      // place du titre, et d'un crédit
+  NAME: 28,                // place de chaque nom en plus sous le même rôle
   WAIT: 5,                 // secondes d'arrêt sur la dernière ligne
 
   list() {
     const c = typeof TEXTES === 'undefined' ? null : TEXTES.credits;
     return Array.isArray(c) ? c.filter(l => Array.isArray(l)) : [];
   },
-  height() { return this.HEAD + this.list().length * this.LINE + 30; },
+  size(entry) { return this.LINE + Math.max(0, entry.length - 2) * this.NAME; },
+  height() { return this.HEAD + this.list().reduce((h, entry) => h + this.size(entry), 0) + 30; },
   scrollTime() { return (this.FROM + this.height() - this.HOLD) / this.SPEED; },
   duration() { return this.scrollTime() + this.WAIT; },
 
@@ -852,10 +854,13 @@ const Credits = {
       ctx.globalAlpha = a; fn(y); ctx.globalAlpha = 1;
     };
     line(top, y => Render.bigText(ctx, txt('creditsTitre'), mid, y, 42, '#ffe66d'));
-    this.list().forEach(([role, name], i) => line(top + this.HEAD + i * this.LINE, y => {
-      Render.text(ctx, fillIn(role, { prenom: CONFIG.friendName }), mid, y - 11, 15, '#a9dcc4', 'center');
-      Render.text(ctx, fillIn(name, { prenom: CONFIG.friendName }), mid, y + 11, 23, '#fff', 'center', true);
-    }));
+    let at = top + this.HEAD;
+    for (const entry of this.list()) {
+      const [role, ...names] = entry.map(s => fillIn(s, { prenom: CONFIG.friendName }));
+      line(at - 11, y => Render.text(ctx, role, mid, y, 15, '#a9dcc4', 'center'));
+      names.forEach((name, i) => line(at + 11 + i * this.NAME, y => Render.text(ctx, name, mid, y, 23, '#fff', 'center', true)));
+      at += this.size(entry);
+    }
     line(top + this.height(), y => Render.bigText(ctx, txt('creditsFin'), mid, y, 40, '#ffe66d'));
     Render.text(ctx, txt('retourTitre'), VIEW_W - 20, 22, 13, 'rgba(255,255,255,0.6)', 'right');
   },
